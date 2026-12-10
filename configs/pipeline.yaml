@@ -40,6 +40,7 @@ finetune:
 verification:
   nli_model: cross-encoder/nli-deberta-v3-small
   supported_fraction_threshold: 0.6
+  entailment_threshold: 0.7
 
 evaluation:
   frozen_set_path: data/eval/frozen.jsonl

@@ -9,6 +9,7 @@ from domain_rag.config import load_config
 from domain_rag.generation import LocalGenerator
 from domain_rag.ingest.pipeline import Chunk, read_jsonl
 from domain_rag.retrieval.pipeline import HybridRetriever, build_retriever
+from domain_rag.verify.nli import NLIClaimVerifier
 
 
 def _prompt(question: str, retrieved: list[Chunk]) -> str:
@@ -56,6 +57,7 @@ def create_app(
     project_root: str | Path = ".",
     retriever: HybridRetriever | None = None,
     generator: Any = None,
+    verifier: Any = None,
 ):
     try:
         from fastapi import FastAPI, HTTPException
@@ -72,6 +74,10 @@ def create_app(
         retriever = build_retriever(settings, chunks)
     if generator is None:
         generator = LocalGenerator(settings, root)
+    if verifier is None:
+        checks = settings["verification"]
+        verifier = NLIClaimVerifier(checks["nli_model"], checks["supported_fraction_threshold"],
+                                    checks["entailment_threshold"])
 
     class QueryRequest(BaseModel):
         question: str = Field(min_length=1, max_length=4000)
@@ -110,13 +116,15 @@ def create_app(
         chunks = [chunk for chunk, _ in results]
         output = generator.generate(_prompt(request.question, chunks))
         parsed = _parse_generation(output, {chunk.chunk_id for chunk in chunks})
+        verified = verifier.verify(parsed["answer"], parsed["citations"], chunks)
         citation_map = {chunk.chunk_id: chunk for chunk in chunks}
         citations = [
             {"chunk_id": chunk_id, "doc_id": citation_map[chunk_id].doc_id,
              "section": citation_map[chunk_id].section, "page": citation_map[chunk_id].page}
-            for chunk_id in parsed["citations"]
+            for chunk_id in verified["citations"]
         ]
-        return {"answer": parsed["answer"], "citations": citations, "confidence": parsed["confidence"]}
+        confidence = 0.0 if verified["abstained"] else parsed["confidence"] * verified["supported_fraction"]
+        return {"answer": verified["answer"], "citations": citations, "confidence": confidence}
 
     return app
 

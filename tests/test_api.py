@@ -22,13 +22,22 @@ class GeneratorStub:
         return self.text
 
 
+class VerifierStub:
+    def verify(self, answer, citation_ids, chunks):
+        return {"answer": answer, "citations": citation_ids, "supported_fraction": 1.0,
+                "abstained": False, "claims": []}
+
+
 def config():
-    return {"retrieval": {"mode": "hybrid", "top_k": 5}}
+    return {"retrieval": {"mode": "hybrid", "top_k": 5},
+            "verification": {"nli_model": "stub", "supported_fraction_threshold": 0.6,
+                             "entailment_threshold": 0.7}}
 
 
 def test_health_reports_model_and_index_loaded():
     chunk = Chunk("doc", "section", 1, "doc:1", "body")
-    client = TestClient(create_app(config(), retriever=RetrieverStub([chunk]), generator=GeneratorStub("{}")))
+    client = TestClient(create_app(config(), retriever=RetrieverStub([chunk]), generator=GeneratorStub("{}"),
+                                   verifier=VerifierStub()))
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "model_loaded": True, "index_loaded": True}
@@ -37,7 +46,8 @@ def test_health_reports_model_and_index_loaded():
 def test_query_returns_schema_and_only_retrieved_citations():
     chunk = Chunk("doc", "section", 3, "doc:1", "The device uses a 12 volt supply.")
     generator = GeneratorStub(json.dumps({"answer": "It uses 12 volts [doc:1].", "citations": ["doc:1", "invented:0"], "confidence": 0.9}))
-    client = TestClient(create_app(config(), retriever=RetrieverStub([chunk]), generator=generator))
+    client = TestClient(create_app(config(), retriever=RetrieverStub([chunk]), generator=generator,
+                                   verifier=VerifierStub()))
     response = client.post("/query", json={"question": "What supply?"})
     assert response.status_code == 200
     body = response.json()

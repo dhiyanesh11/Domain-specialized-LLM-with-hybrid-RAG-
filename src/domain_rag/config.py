@@ -13,7 +13,7 @@ REQUIRED_KEYS = {
     "finetune": {"train_file", "adapter_output_dir", "max_steps", "per_device_train_batch_size",
                  "gradient_accumulation_steps", "max_seq_length", "learning_rate", "lora_rank",
                  "lora_alpha", "lora_dropout"},
-    "verification": {"nli_model", "supported_fraction_threshold"},
+    "verification": {"nli_model", "supported_fraction_threshold", "entailment_threshold"},
     "evaluation": {"frozen_set_path", "sample_size"},
 }
 

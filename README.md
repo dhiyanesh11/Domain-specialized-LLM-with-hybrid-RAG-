@@ -7,6 +7,8 @@ Build a small domain-specific assistant with document-grounded answers, citation
 1. **Document ingestion:** extracts PDF and HTML content, chunks by the configured Qwen tokenizer, attaches stable source metadata, splits entire documents into train and test sets, and validates frozen evaluation references against held-out chunks.
 2. **Retrieval:** provides BM25, Qdrant dense search, reciprocal rank fusion, cross-encoder reranking, and one `retrieve(query, k, mode)` API for `bm25`, `dense`, `hybrid`, and `hybrid_rerank`.
 3. **RAFT fine-tuning:** assembles train-only QA with gold chunks and distractors, creates evidence-free abstention examples, writes a deterministic human spot-check sample, and trains a 4-bit QLoRA adapter with gradient checkpointing on CUDA.
+4. **RAG API:** wires retrieval to base or adapter inference and returns structured answers with citations restricted to retrieved chunks.
+5. **Claim verification:** splits answers into claims, verifies cited evidence with an NLI cross encoder, removes unsupported claims, and abstains below the configured support threshold.
 
 ## Setup
 
