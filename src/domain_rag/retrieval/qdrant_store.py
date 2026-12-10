@@ -31,6 +31,13 @@ class QdrantDenseStore:
         )
 
     def upsert(self, chunks: list[Chunk], batch_size: int = 64) -> None:
+        if batch_size < 1:
+            raise ValueError("batch_size must be positive")
+        chunk_ids = [chunk.chunk_id for chunk in chunks]
+        if len(chunk_ids) != len(set(chunk_ids)):
+            raise ValueError("Qdrant upsert received duplicate chunk IDs")
+        point_ids = {str(uuid.uuid5(uuid.NAMESPACE_URL, chunk_id)) for chunk_id in chunk_ids}
+        self._remove_stale_points(point_ids, batch_size)
         for offset in range(0, len(chunks), batch_size):
             batch = chunks[offset:offset + batch_size]
             vectors = self._encoder.encode([chunk.text for chunk in batch], normalize_embeddings=True)
@@ -44,6 +51,24 @@ class QdrantDenseStore:
                 for chunk, vector in zip(batch, vectors, strict=True)
             ]
             self._client.upsert(collection_name=self.collection, points=points, wait=True)
+
+    def _remove_stale_points(self, current_ids: set[str], batch_size: int) -> None:
+        """Remove points left behind when the prepared corpus changes."""
+        offset = None
+        while True:
+            points, offset = self._client.scroll(
+                collection_name=self.collection, limit=batch_size, with_payload=False,
+                with_vectors=False, offset=offset,
+            )
+            stale_ids = [point.id for point in points if str(point.id) not in current_ids]
+            if stale_ids:
+                self._client.delete(
+                    collection_name=self.collection,
+                    points_selector=self._models.PointIdsList(points=stale_ids),
+                    wait=True,
+                )
+            if offset is None:
+                break
 
     def search(self, query: str, k: int = 10) -> list[tuple[Chunk, float]]:
         vector = self._encoder.encode(query, normalize_embeddings=True).tolist()

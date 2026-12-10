@@ -1,6 +1,9 @@
+import uuid
+
 from domain_rag.ingest.pipeline import Chunk
 from domain_rag.retrieval.bm25 import BM25Index
 from domain_rag.retrieval.pipeline import HybridRetriever, reciprocal_rank_fusion
+from domain_rag.retrieval.qdrant_store import QdrantDenseStore
 
 
 def corpus():
@@ -45,3 +48,50 @@ def test_retrieval_modes_share_one_interface():
     assert len(retriever.retrieve("reset", 2, "dense")) == 2
     assert len(retriever.retrieve("reset", 2, "hybrid")) == 2
     assert len(retriever.retrieve("reset", 2, "hybrid_rerank")) == 2
+
+
+def test_qdrant_upsert_removes_stale_points_in_pages():
+    from types import SimpleNamespace
+
+    current = corpus()[0]
+    current_point_id = str(uuid.uuid5(uuid.NAMESPACE_URL, current.chunk_id))
+
+    class ClientStub:
+        def __init__(self):
+            self.pages = [([SimpleNamespace(id=current_point_id), SimpleNamespace(id="stale-1")], "page-2"),
+                          ([SimpleNamespace(id="stale-2")], None)]
+            self.deleted = []
+            self.upserted = []
+
+        def scroll(self, **_kwargs):
+            return self.pages.pop(0)
+
+        def delete(self, **kwargs):
+            self.deleted.extend(kwargs["points_selector"].points)
+
+        def upsert(self, **kwargs):
+            self.upserted.extend(kwargs["points"])
+
+    class ModelStub:
+        @staticmethod
+        def PointIdsList(points):
+            return SimpleNamespace(points=points)
+
+        @staticmethod
+        def PointStruct(**values):
+            return SimpleNamespace(**values)
+
+    class VectorStub:
+        @staticmethod
+        def tolist():
+            return [0.1, 0.2]
+
+    store = QdrantDenseStore.__new__(QdrantDenseStore)
+    store._client = ClientStub()
+    store._models = ModelStub
+    store._encoder = SimpleNamespace(encode=lambda _texts, **_kwargs: [VectorStub()])
+    store.collection = "chunks"
+    store.upsert([current], batch_size=2)
+
+    assert store._client.deleted == ["stale-1", "stale-2"]
+    assert len(store._client.upserted) == 1
