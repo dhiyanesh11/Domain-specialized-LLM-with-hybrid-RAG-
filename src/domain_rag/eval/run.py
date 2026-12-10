@@ -8,10 +8,11 @@ import json
 from pathlib import Path
 
 from domain_rag.config import load_config
-from domain_rag.eval.harness import load_frozen_set, run_evaluation
+from domain_rag.eval.harness import audit_retrieval_recall, load_frozen_set, run_evaluation
 from domain_rag.eval.judge import OpenAICompatibleJudge
 from domain_rag.generation import LocalGenerator
 from domain_rag.ingest.pipeline import read_jsonl
+from domain_rag.logging_config import configure_logging
 from domain_rag.retrieval.pipeline import build_retriever
 from domain_rag.verify.nli import NLIClaimVerifier
 
@@ -56,6 +57,10 @@ def run(config: dict, project_root: str | Path = ".", sample_size: int | None = 
     chunks = read_jsonl(root / "data/processed/train_chunks.jsonl")
     chunks += read_jsonl(root / "data/processed/test_chunks.jsonl")
     retriever = build_retriever(config, chunks)
+    retrieval_report = audit_retrieval_recall(rows, retriever, evaluation["recall_k"])
+    retrieval_path = root / evaluation["output_dir"] / "retrieval_modes.json"
+    retrieval_path.parent.mkdir(parents=True, exist_ok=True)
+    retrieval_path.write_text(json.dumps(retrieval_report, indent=2), encoding="utf-8")
     pool = ModelPool(config, root)
     verifier_settings = config["verification"]
     verifier = NLIClaimVerifier(verifier_settings["nli_model"],
@@ -101,7 +106,9 @@ def main() -> None:
     parser.add_argument("--root", default=".")
     parser.add_argument("--sample-size", type=int, default=None)
     args = parser.parse_args()
-    summary = run(load_config(args.config), args.root, args.sample_size)
+    config = load_config(args.config)
+    configure_logging(config)
+    summary = run(config, args.root, args.sample_size)
     print(json.dumps({"question_ids": summary["question_ids"], "systems": summary["systems"]}, indent=2))
 
 

@@ -1,6 +1,17 @@
 import json
 
-from domain_rag.eval.harness import REQUIRED_SYSTEMS, run_evaluation
+import pytest
+
+from domain_rag.eval.harness import REQUIRED_SYSTEMS, audit_retrieval_recall, run_evaluation
+from domain_rag.ingest.pipeline import Chunk
+
+
+class ModeRetriever:
+    def __init__(self, results):
+        self.results = results
+
+    def retrieve(self, query, k=10, mode="hybrid"):
+        return [(chunk, 1.0) for chunk in self.results[mode][:k]]
 
 
 def test_harness_scores_all_systems_on_identical_questions_and_writes_files(tmp_path):
@@ -33,3 +44,14 @@ def test_harness_requires_all_four_systems(tmp_path):
         assert "Missing required systems" in str(exc)
     else:
         raise AssertionError("Expected incomplete system set to fail")
+
+
+def test_retrieval_gate_requires_hybrid_recall_to_match_both_baselines():
+    gold = Chunk("d", "s", 1, "gold", "answer")
+    other = Chunk("x", "s", 1, "other", "other")
+    rows = [{"question_id": "q", "question": "q", "gold_chunk_ids": ["gold"]}]
+    good = ModeRetriever({"bm25": [gold], "dense": [other], "hybrid_rerank": [gold]})
+    assert audit_retrieval_recall(rows, good, k=1) == {"bm25": 1.0, "dense": 0.0, "hybrid_rerank": 1.0}
+    bad = ModeRetriever({"bm25": [gold], "dense": [other], "hybrid_rerank": [other]})
+    with pytest.raises(AssertionError, match="hybrid_rerank Recall@K"):
+        audit_retrieval_recall(rows, bad, k=1)

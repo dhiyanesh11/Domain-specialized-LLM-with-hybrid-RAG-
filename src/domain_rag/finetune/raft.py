@@ -50,8 +50,8 @@ def build_raft_examples(
     qa: list[QARecord], train_chunks: list[Chunk], distractor_count: int = 3, seed: int = 42
 ) -> list[RAFTExample]:
     """Attach each answer to its gold evidence plus distractors; create abstention-only contexts too."""
-    if distractor_count < 1:
-        raise ValueError("At least one distractor is required for RAFT examples")
+    if distractor_count not in (2, 3):
+        raise ValueError("RAFT examples require two or three distractor chunks")
     chunks_by_id = {chunk.chunk_id: chunk for chunk in train_chunks}
     if len(chunks_by_id) != len(train_chunks):
         raise ValueError("Train chunks contain duplicate chunk IDs")

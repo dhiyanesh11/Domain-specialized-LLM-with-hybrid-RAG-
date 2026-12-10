@@ -27,3 +27,9 @@ def test_train_questions_cannot_cite_held_out_document():
     test = [Chunk("test", "s", 1, "test:0", "held out")]
     with pytest.raises(ValueError, match="outside the train split"):
         validate_train_eval_isolation(train, test, [QARecord("q", "a", ["test:0"])])
+
+
+def test_raft_requires_two_or_three_distractors():
+    chunks = [Chunk(f"d{i}", "section", 1, f"d{i}:0", f"evidence {i}") for i in range(5)]
+    with pytest.raises(ValueError, match="two or three distractor"):
+        build_raft_examples([QARecord("q", "a", ["d0:0"])], chunks, distractor_count=1)

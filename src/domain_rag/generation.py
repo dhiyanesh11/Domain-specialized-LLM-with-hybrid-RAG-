@@ -31,13 +31,17 @@ class LocalGenerator:
             raise RuntimeError("Local model inference requires a CUDA device")
         base_model, adapter_path = resolve_model_settings(config, project_root)
         memory_limit = config["generation"]["vram_limit_gb"]
-        quantization = BitsAndBytesConfig(load_in_4bit=config["generation"]["load_in_4bit"],
-                                          bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
-                                          bnb_4bit_compute_dtype=torch.float16)
+        settings = config["generation"]
+        compute_dtype = getattr(torch, settings["compute_dtype"])
+        quantization = BitsAndBytesConfig(load_in_4bit=settings["load_in_4bit"],
+                                          bnb_4bit_quant_type=settings["bnb_quant_type"],
+                                          bnb_4bit_use_double_quant=settings["bnb_double_quant"],
+                                          bnb_4bit_compute_dtype=compute_dtype)
         self.tokenizer = AutoTokenizer.from_pretrained(base_model, use_fast=True)
         self.model = AutoModelForCausalLM.from_pretrained(
             base_model, quantization_config=quantization, device_map="auto",
-            max_memory={0: f"{memory_limit}GiB", "cpu": "32GiB"}, torch_dtype=torch.float16,
+            max_memory={0: f"{memory_limit}GiB", "cpu": f"{settings['cpu_memory_limit_gb']}GiB"},
+            torch_dtype=compute_dtype,
             low_cpu_mem_usage=True,
         )
         if adapter_path:

@@ -1,6 +1,7 @@
 from domain_rag.ingest.pipeline import (
     Chunk,
     chunk_records,
+    ingest_file,
     run_ingestion,
     split_by_document,
     validate_eval_gold,
@@ -20,6 +21,18 @@ def test_chunks_have_metadata_unique_ids_and_respect_limit():
     assert len({c.chunk_id for c in chunks}) == len(chunks)
     assert all(c.text and c.doc_id and c.section and c.page == 1 and c.chunk_id for c in chunks)
     assert all(len(whitespace_tokenize(c.text)) <= 8 for c in chunks)
+
+
+def test_identical_files_with_distinct_names_get_distinct_document_ids(tmp_path):
+    first = tmp_path / "first.html"
+    second = tmp_path / "second.html"
+    body = "<h1>Same</h1><p>Same source bytes in two files.</p>"
+    first.write_text(body, encoding="utf-8")
+    second.write_text(body, encoding="utf-8")
+    chunks_a = ingest_file(first)
+    chunks_b = ingest_file(second)
+    assert chunks_a[0].doc_id != chunks_b[0].doc_id
+    assert chunks_a[0].chunk_id != chunks_b[0].chunk_id
 
 
 def test_document_split_has_no_leakage_and_is_deterministic():

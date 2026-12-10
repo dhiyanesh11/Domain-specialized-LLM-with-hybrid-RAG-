@@ -55,7 +55,9 @@ Start a local Qdrant instance before building a retrieval index. Retrieval compo
 
 ## Checkpoints
 
-Run unit tests with `pytest`. Prepare reviewed QA JSONL records containing `question`, `answer`, and `gold_chunk_ids` (or `unanswerable: true`), then use `build_raft_examples` and `write_spot_check` from `domain_rag.finetune.raft`. Inspect the generated review sample before writing the full training file with `write_raft`. Train with `python -m domain_rag.finetune.train` in a CUDA-enabled PyTorch environment.
+Run unit tests with `pytest`. To create candidate pairs from train chunks only, set `OPENAI_API_KEY` and `OPENAI_QA_MODEL`, then run `python -m domain_rag.finetune.prepare_data --generate-qa`. Review `qa_generated.jsonl` and save the approved records to `qa_reviewed.jsonl`. Add any intentionally unanswerable questions to that reviewed file. Run `python -m domain_rag.finetune.prepare_data --build-raft`, manually inspect `raft_review_sample.jsonl`, and copy the approved candidate to `raft_train.jsonl`. The tool never reads evaluation files during QA generation or RAFT assembly. Train with `python -m domain_rag.finetune.train` in a CUDA-enabled PyTorch environment.
+
+Run `python -m domain_rag.check_gpu --load-model` on the RTX 4050 to verify the configured 4-bit Qwen model generates a sentence within the smoke-test VRAM ceiling.
 
 After generating a frozen eval set and a fine-tuned adapter, run `python -m domain_rag.eval.run --sample-size 10`. Set `evaluation.judge_model` and `OPENAI_API_KEY` to use an external model judge; otherwise answer correctness uses normalized exact match. Results are written under `outputs/evaluation/`. Launch the dashboard with `streamlit run dashboard/app.py`.
 

@@ -54,8 +54,11 @@ class HybridRetriever:
 
     MODES: ClassVar[set[str]] = {"bm25", "dense", "hybrid", "hybrid_rerank"}
 
-    def __init__(self, bm25: BM25Index, dense: Searcher | None = None, reranker: Reranker | None = None):
-        self.bm25, self.dense, self.reranker = bm25, dense, reranker
+    def __init__(self, bm25: BM25Index, dense: Searcher | None = None, reranker: Reranker | None = None,
+                 rrf_k: int = 60):
+        if rrf_k < 1:
+            raise ValueError("rrf_k must be positive")
+        self.bm25, self.dense, self.reranker, self.rrf_k = bm25, dense, reranker, rrf_k
 
     def retrieve(self, query: str, k: int = 10, mode: str = "hybrid_rerank") -> list[tuple[Chunk, float]]:
         if mode not in self.MODES:
@@ -68,7 +71,7 @@ class HybridRetriever:
             return self._dense_searcher().search(query, k)
         sparse = self.bm25.search(query, k)
         dense = self._dense_searcher().search(query, k)
-        fused = reciprocal_rank_fusion(sparse, dense)
+        fused = reciprocal_rank_fusion(sparse, dense, rrf_k=self.rrf_k)
         if mode == "hybrid":
             return fused[:k]
         if self.reranker is None:
@@ -92,4 +95,4 @@ def build_retriever(config: dict, chunks: list[Chunk]) -> HybridRetriever:
                              settings["collection"], settings["embedding_model"])
     dense.upsert(chunks)
     reranker = CrossEncoderReranker(settings["reranker_model"])
-    return HybridRetriever(sparse, dense, reranker)
+    return HybridRetriever(sparse, dense, reranker, settings["rrf_k"])

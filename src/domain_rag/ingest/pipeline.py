@@ -19,8 +19,12 @@ class Chunk:
     text: str
 
 
-def _doc_id(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+def _doc_id(path: Path, stable_key: str | None = None) -> str:
+    digest = hashlib.sha256()
+    digest.update((stable_key or path.name).encode("utf-8"))
+    digest.update(b"\0")
+    digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
 
 
 def extract_document(path: str | Path) -> list[tuple[str, int | None, str]]:
@@ -111,9 +115,10 @@ def ingest_file(
     path: str | Path, chunk_size: int = 500, overlap: int = 75,
     encode: Callable[[str], list] = whitespace_tokenize,
     decode: Callable[[list], str] | None = None,
+    stable_key: str | None = None,
 ) -> list[Chunk]:
     source = Path(path)
-    return chunk_records(extract_document(source), _doc_id(source), chunk_size, overlap, encode, decode)
+    return chunk_records(extract_document(source), _doc_id(source, stable_key), chunk_size, overlap, encode, decode)
 
 
 def split_by_document(chunks: list[Chunk], train_fraction: float, seed: int = 42) -> tuple[list[Chunk], list[Chunk]]:
@@ -168,7 +173,8 @@ def run_ingestion(config: dict, root: str | Path = ".") -> tuple[list[Chunk], li
     tokenizer_name = settings.get("tokenizer_name")
     encode, decode = make_hf_tokenizer(tokenizer_name) if tokenizer_name else (whitespace_tokenize, None)
     chunks = [chunk for path in files for chunk in ingest_file(
-        path, settings["chunk_size"], settings["chunk_overlap"], encode, decode
+        path, settings["chunk_size"], settings["chunk_overlap"], encode, decode,
+        stable_key=path.relative_to(source_dir).as_posix(),
     )]
     if not chunks:
         raise ValueError(f"No text was extracted from documents in {source_dir}")

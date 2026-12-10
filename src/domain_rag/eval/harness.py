@@ -25,6 +25,32 @@ def load_frozen_set(path: str | Path, limit: int | None = None) -> list[dict[str
     return rows
 
 
+def audit_retrieval_recall(rows: Sequence[dict[str, Any]], retriever: Any, k: int = 10) -> dict[str, float]:
+    """Require hybrid reranking Recall@K to match or beat both single retrievers."""
+    if k < 1:
+        raise ValueError("k must be positive")
+    answerable = [row for row in rows if not row.get("unanswerable", False) and row.get("gold_chunk_ids")]
+    if not answerable:
+        raise ValueError("Retrieval recall requires answerable eval rows with gold_chunk_ids")
+    scores = {}
+    for mode in ("bm25", "dense", "hybrid_rerank"):
+        per_question = []
+        for row in answerable:
+            gold = set(_ids(row["gold_chunk_ids"]))
+            results = retriever.retrieve(row["question"], k=k, mode=mode)
+            found = {chunk.chunk_id for chunk, _ in results[:k]}
+            per_question.append(len(gold & found) / len(gold))
+        scores[mode] = statistics.fmean(per_question)
+    baseline = max(scores["bm25"], scores["dense"])
+    if scores["hybrid_rerank"] + 1e-12 < baseline:
+        raise AssertionError(
+            "hybrid_rerank Recall@K must be at least BM25 and dense; "
+            f"got hybrid_rerank={scores['hybrid_rerank']:.4f}, "
+            f"bm25={scores['bm25']:.4f}, dense={scores['dense']:.4f} at K={k}"
+        )
+    return scores
+
+
 def _ids(items: Any) -> list[str]:
     if not isinstance(items, list):
         return []

@@ -16,17 +16,41 @@ retrieval:
   collection: domain_chunks
   embedding_model: BAAI/bge-small-en-v1.5
   reranker_model: BAAI/bge-reranker-base
+  rrf_k: 60
   top_k: 10
 
 generation:
   base_model: Qwen/Qwen2.5-1.5B-Instruct
   adapter_path: null
   load_in_4bit: true
+  bnb_quant_type: nf4
+  bnb_double_quant: true
+  compute_dtype: float16
+  cpu_memory_limit_gb: 32
+  smoke_vram_limit_gb: 2.5
   max_new_tokens: 256
   vram_limit_gb: 6
 
 finetune:
   train_file: data/processed/raft_train.jsonl
+  qa_model: null
+  qa_output_file: data/processed/qa_generated.jsonl
+  qa_reviewed_file: data/processed/qa_reviewed.jsonl
+  raft_candidate_file: data/processed/raft_candidate.jsonl
+  review_sample_file: data/processed/raft_review_sample.jsonl
+  qa_chunks_per_request: 4
+  qa_per_chunk: 2
+  distractor_count: 3
+  warmup_ratio: 0.03
+  scheduler: cosine
+  logging_steps: 10
+  save_steps: 100
+  optimizer: paged_adamw_8bit
+  bnb_quant_type: nf4
+  bnb_double_quant: true
+  compute_dtype: float16
+  cpu_memory_limit_gb: 32
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
   adapter_output_dir: outputs/raft-adapter
   max_steps: 300
   per_device_train_batch_size: 1
