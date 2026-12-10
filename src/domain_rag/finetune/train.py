@@ -7,6 +7,48 @@ import json
 from pathlib import Path
 
 
+def tokenize_raft_record(row: dict, tokenizer, max_length: int) -> dict:
+    """Keep the answer trainable when long evidence must be trimmed to the sequence limit."""
+    if max_length < 2:
+        raise ValueError("max_length must leave room for both prompt and answer tokens")
+    cited_ids = set(row.get("cited_chunk_ids", []))
+    context_parts = sorted(row["context"], key=lambda part: part["chunk_id"] not in cited_ids)
+    context = "\n\n".join(f"[{part['chunk_id']}] {part['text']}" for part in context_parts)
+    user_text = ("Answer only from the supplied evidence. Cite every answer with the supporting "
+                 "chunk ID in square brackets. If evidence is insufficient, say so.\n\n"
+                 f"Evidence:\n{context}\n\nQuestion: {row['question']}")
+    prompt = tokenizer.apply_chat_template([{"role": "user", "content": user_text}],
+                                           tokenize=False, add_generation_prompt=True)
+    complete = tokenizer.apply_chat_template([
+        {"role": "user", "content": user_text},
+        {"role": "assistant", "content": row["answer"]},
+    ], tokenize=False, add_generation_prompt=False)
+    prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
+    complete_ids = tokenizer(complete, add_special_tokens=False)["input_ids"]
+    if complete_ids[:len(prompt_ids)] != prompt_ids:
+        raise ValueError("Chat template prompt is not a prefix of the completed training example")
+    answer_ids = complete_ids[len(prompt_ids):]
+    if not answer_ids:
+        raise ValueError("Training example has no answer tokens")
+    if len(answer_ids) >= max_length:
+        raise ValueError("Answer tokens exceed max_seq_length; shorten this reviewed training answer")
+
+    prompt_budget = max_length - len(answer_ids)
+    if len(prompt_ids) > prompt_budget:
+        prefix_size = min(64, prompt_budget // 4)
+        suffix_size = min(256, prompt_budget - prefix_size)
+        middle_size = prompt_budget - prefix_size - suffix_size
+        prompt_ids = (prompt_ids[:prefix_size]
+                      + prompt_ids[prefix_size:prefix_size + middle_size]
+                      + (prompt_ids[-suffix_size:] if suffix_size else []))
+
+    input_ids = list(prompt_ids) + list(answer_ids)
+    labels = [-100] * len(prompt_ids) + list(answer_ids)
+    if len(input_ids) > max_length or all(label == -100 for label in labels):
+        raise ValueError("Truncated training example has no trainable answer tokens")
+    return {"input_ids": input_ids, "attention_mask": [1] * len(input_ids), "labels": labels}
+
+
 def train(config: dict, project_root: str | Path = ".") -> dict:
     try:
         import torch
@@ -68,21 +110,7 @@ def train(config: dict, project_root: str | Path = ".") -> dict:
 
     max_length = settings["max_seq_length"]
     def tokenize_record(row: dict) -> dict:
-        context = "\n\n".join(f"[{part['chunk_id']}] {part['text']}" for part in row["context"])
-        user_text = ("Answer only from the supplied evidence. Cite every answer with the supporting "
-                     "chunk ID in square brackets. If evidence is insufficient, say so.\n\n"
-                     f"Evidence:\n{context}\n\nQuestion: {row['question']}")
-        prompt = tokenizer.apply_chat_template([{"role": "user", "content": user_text}],
-                                               tokenize=False, add_generation_prompt=True)
-        complete = tokenizer.apply_chat_template([
-            {"role": "user", "content": user_text},
-            {"role": "assistant", "content": row["answer"]},
-        ], tokenize=False, add_generation_prompt=False)
-        prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
-        encoded = tokenizer(complete, truncation=True, max_length=max_length, add_special_tokens=False)
-        labels = list(encoded["input_ids"])
-        labels[:min(len(prompt_ids), len(labels))] = [-100] * min(len(prompt_ids), len(labels))
-        return {**encoded, "labels": labels}
+        return tokenize_raft_record(row, tokenizer, max_length)
 
     dataset = Dataset.from_list(records).map(tokenize_record, remove_columns=list(records[0].keys()))
     output_dir = base / settings["adapter_output_dir"]
