@@ -22,7 +22,7 @@ class CrossEncoderReranker:
             from sentence_transformers import CrossEncoder
         except ImportError as exc:
             raise RuntimeError("Cross-encoder reranking requires `pip install -e .[retrieval]`") from exc
-        self._model = CrossEncoder(model_name)
+        self._model = CrossEncoder(model_name, device="cpu")
 
     def rerank(self, query: str, chunks: list[Chunk]) -> list[tuple[Chunk, float]]:
         if not chunks:

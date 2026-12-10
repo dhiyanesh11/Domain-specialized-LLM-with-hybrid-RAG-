@@ -45,3 +45,6 @@ verification:
 evaluation:
   frozen_set_path: data/eval/frozen.jsonl
   sample_size: 10
+  output_dir: outputs/evaluation
+  recall_k: 10
+  judge_model: null

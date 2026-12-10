@@ -14,7 +14,7 @@ REQUIRED_KEYS = {
                  "gradient_accumulation_steps", "max_seq_length", "learning_rate", "lora_rank",
                  "lora_alpha", "lora_dropout"},
     "verification": {"nli_model", "supported_fraction_threshold", "entailment_threshold"},
-    "evaluation": {"frozen_set_path", "sample_size"},
+    "evaluation": {"frozen_set_path", "sample_size", "output_dir", "recall_k", "judge_model"},
 }
 
 

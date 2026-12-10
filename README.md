@@ -9,13 +9,14 @@ Build a small domain-specific assistant with document-grounded answers, citation
 3. **RAFT fine-tuning:** assembles train-only QA with gold chunks and distractors, creates evidence-free abstention examples, writes a deterministic human spot-check sample, and trains a 4-bit QLoRA adapter with gradient checkpointing on CUDA.
 4. **RAG API:** wires retrieval to base or adapter inference and returns structured answers with citations restricted to retrieved chunks.
 5. **Claim verification:** splits answers into claims, verifies cited evidence with an NLI cross encoder, removes unsupported claims, and abstains below the configured support threshold.
+6. **Evaluation and dashboard:** compares base, RAG-only, fine-tuned-only, and hybrid systems on identical frozen question IDs, writing per-system metrics and question-level results for the Streamlit dashboard.
 
 ## Setup
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[ingest,retrieval,dev]"
+python -m pip install -e ".[ingest,retrieval,finetune,api,dashboard,dev]"
 ```
 
 Put source PDFs or HTML files in `data/raw/`. Do not commit private or licensed source documents. Frozen evaluation data under `data/eval/` is intentionally ignored by Git.
@@ -33,4 +34,6 @@ Start a local Qdrant instance before building a retrieval index. Retrieval compo
 
 ## Checkpoints
 
-Run unit tests with `pytest`. Prepare reviewed QA JSONL records containing `question`, `answer`, and `gold_chunk_ids` (or `unanswerable: true`), then use `build_raft_examples` and `write_spot_check` from `domain_rag.finetune.raft`. Inspect the generated review sample before writing the full training file with `write_raft`. Train with `python -m domain_rag.finetune.train` in a CUDA-enabled PyTorch environment. GPU checks and full model training require the local RTX 4050 and are not run in CPU-only setup.
+Run unit tests with `pytest`. Prepare reviewed QA JSONL records containing `question`, `answer`, and `gold_chunk_ids` (or `unanswerable: true`), then use `build_raft_examples` and `write_spot_check` from `domain_rag.finetune.raft`. Inspect the generated review sample before writing the full training file with `write_raft`. Train with `python -m domain_rag.finetune.train` in a CUDA-enabled PyTorch environment.
+
+After generating a frozen eval set and a fine-tuned adapter, run `python -m domain_rag.eval.run --sample-size 10`. Set `evaluation.judge_model` and `OPENAI_API_KEY` to use an external model judge; otherwise answer correctness uses normalized exact match. Results are written under `outputs/evaluation/`. Launch the dashboard with `streamlit run dashboard/app.py`.

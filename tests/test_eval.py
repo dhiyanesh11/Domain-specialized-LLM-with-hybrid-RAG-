@@ -1,0 +1,35 @@
+import json
+
+from domain_rag.eval.harness import REQUIRED_SYSTEMS, run_evaluation
+
+
+def test_harness_scores_all_systems_on_identical_questions_and_writes_files(tmp_path):
+    rows = [
+        {"question_id": f"q{i}", "question": "What?", "gold_answer": "42", "gold_chunk_ids": ["c1"]}
+        for i in range(9)
+    ] + [{"question_id": "q9", "question": "Unknown?", "gold_answer": "", "gold_chunk_ids": [], "unanswerable": True}]
+
+    def make_run(_row):
+        return {"answer": "42" if _row["question_id"] != "q9" else "Insufficient evidence.",
+                "citations": ["c1"] if _row["question_id"] != "q9" else [],
+                "retrieved_chunk_ids": ["c1", "c2"], "peak_vram_gb": 1.25,
+                "faithfulness": 1.0}
+
+    systems = {name: make_run for name in REQUIRED_SYSTEMS}
+    summary = run_evaluation(rows, systems, tmp_path, recall_k=10)
+    assert summary["question_ids"] == [f"q{i}" for i in range(10)]
+    assert set(summary["systems"]) == set(REQUIRED_SYSTEMS)
+    for system in REQUIRED_SYSTEMS:
+        result = json.loads((tmp_path / f"results_{system}.json").read_text(encoding="utf-8"))
+        assert [row["question_id"] for row in result["results"]] == [f"q{i}" for i in range(10)]
+        assert all("latency_ms" in row and "peak_vram_gb" in row for row in result["results"])
+    assert summary["systems"]["base_model"]["metrics"]["abstention_accuracy"] == 1.0
+
+
+def test_harness_requires_all_four_systems(tmp_path):
+    try:
+        run_evaluation([], {"base_model": lambda _: {}}, tmp_path)
+    except ValueError as exc:
+        assert "Missing required systems" in str(exc)
+    else:
+        raise AssertionError("Expected incomplete system set to fail")

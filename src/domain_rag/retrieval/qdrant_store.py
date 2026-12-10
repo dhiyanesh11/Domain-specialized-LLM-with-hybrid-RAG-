@@ -18,7 +18,7 @@ class QdrantDenseStore:
         self._models = models
         self._client = QdrantClient(url=url)
         self.collection = collection
-        self._encoder = SentenceTransformer(embedding_model)
+        self._encoder = SentenceTransformer(embedding_model, device="cpu")
         self._ensure_collection()
 
     def _ensure_collection(self) -> None:
