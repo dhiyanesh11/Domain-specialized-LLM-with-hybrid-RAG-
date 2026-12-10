@@ -1,10 +1,10 @@
 # Domain-specialized LLM with Hybrid RAG
 
-Build a small domain-specific assistant with document-grounded answers, citations, abstention, and evaluation. The pipeline targets a 6 GB GPU and QLoRA fine-tuning of Qwen2.5-1.5B.
+Build a small domain-specific assistant with document-grounded answers, citations, abstention, and evaluation. The pipeline is designed for a 6 GB GPU and QLoRA fine-tuning of Qwen2.5-1.5B.
 
-## Module 1: document ingestion
+## Status
 
-The first module extracts PDF and HTML content, chunks by configured tokenizer units, attaches stable source metadata, splits entire documents into train and test sets, and validates frozen evaluation references against held-out chunks.
+Module 1 (document ingestion) is in progress. It supports PDF and HTML extraction, tokenizer-aware chunking, stable chunk metadata, document-level train/test splits, and eval-gold validation. Later modules will add hybrid retrieval, RAFT fine-tuning, the API, claim verification, evaluation, and containerization.
 
 ## Setup
 
@@ -14,12 +14,17 @@ py -3.11 -m venv .venv
 python -m pip install -e ".[ingest,dev]"
 ```
 
-Place PDFs or HTML in `data/raw/`. Do not commit private or licensed source documents. The frozen evaluation directory is intentionally ignored by Git.
+Put source PDFs or HTML files in `data/raw/`. Do not commit private or licensed source documents. Frozen evaluation data under `data/eval/` is intentionally ignored by Git.
 
-Settings live in `configs/pipeline.yaml`. Run the ingestion command with:
+## Configuration
 
-```powershell
-python -m domain_rag.ingest --config configs/pipeline.yaml
+Pipeline settings live in `configs/pipeline.yaml`. Load and validate them with:
+
+```python
+from domain_rag.config import load_config
+config = load_config("configs/pipeline.yaml")
 ```
 
-Run unit tests with `pytest`. GPU checks and full model training require a local CUDA-enabled PyTorch environment.
+## Checkpoints
+
+Run unit tests with `pytest`. GPU checks and full model training require a local CUDA-enabled PyTorch environment; those are not run as part of CPU-only setup.
