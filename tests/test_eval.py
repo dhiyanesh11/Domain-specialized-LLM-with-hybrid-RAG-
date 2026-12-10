@@ -73,6 +73,12 @@ def test_harness_requires_all_four_systems(tmp_path):
         raise AssertionError("Expected incomplete system set to fail")
 
 
+@pytest.mark.parametrize("limit", [0, -1])
+def test_frozen_set_rejects_non_positive_sample_limit(tmp_path, limit):
+    with pytest.raises(ValueError, match="sample limit must be positive"):
+        eval_runner.load_frozen_set(tmp_path / "not-read.jsonl", limit)
+
+
 def test_retrieval_gate_requires_hybrid_recall_to_match_both_baselines():
     gold = Chunk("d", "s", 1, "gold", "answer")
     other = Chunk("x", "s", 1, "other", "other")

@@ -15,6 +15,8 @@ REQUIRED_SYSTEMS = ("base_model", "rag_only", "ft_only", "hybrid")
 
 def load_frozen_set(path: str | Path, limit: int | None = None) -> list[dict[str, Any]]:
     """Read the existing frozen evaluation JSONL without modifying it."""
+    if limit is not None and limit < 1:
+        raise ValueError("Evaluation sample limit must be positive")
     with Path(path).open(encoding="utf-8") as stream:
         rows = [json.loads(line) for line in stream if line.strip()]
     if limit is not None:

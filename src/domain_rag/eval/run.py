@@ -61,7 +61,8 @@ def _load_corpus(config: dict, root: Path) -> tuple[list[Chunk], list[Chunk]]:
 def run(config: dict, project_root: str | Path = ".", sample_size: int | None = None) -> dict:
     root = Path(project_root)
     evaluation = config["evaluation"]
-    rows = load_frozen_set(root / evaluation["frozen_set_path"], sample_size or evaluation["sample_size"])
+    limit = sample_size if sample_size is not None else evaluation["sample_size"]
+    rows = load_frozen_set(root / evaluation["frozen_set_path"], limit)
     train_chunks, test_chunks = _load_corpus(config, root)
     validate_eval_gold(rows, test_chunks)
     chunks = train_chunks + test_chunks
