@@ -20,7 +20,7 @@ if not summary_path.exists():
 summary = json.loads(summary_path.read_text(encoding="utf-8"))
 metric_rows = [{"system": name, **details["metrics"]} for name, details in summary["systems"].items()]
 st.subheader("System metrics")
-st.dataframe(pd.DataFrame(metric_rows).set_index("system"), use_container_width=True)
+st.dataframe(pd.DataFrame(metric_rows).set_index("system"), width="stretch")
 
 st.subheader("Per-question drill-down")
 system = st.selectbox("System", list(summary["systems"]))
