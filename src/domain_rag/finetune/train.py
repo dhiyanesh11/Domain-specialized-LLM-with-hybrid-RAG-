@@ -1,0 +1,115 @@
+"""QLoRA fine-tuning entry point for prepared RAFT JSONL."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+
+def train(config: dict, project_root: str | Path = ".") -> dict:
+    try:
+        import torch
+        from datasets import Dataset
+        from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+        from transformers import (
+            AutoModelForCausalLM,
+            AutoTokenizer,
+            BitsAndBytesConfig,
+            DataCollatorForSeq2Seq,
+            Trainer,
+            TrainingArguments,
+        )
+    except ImportError as exc:
+        raise RuntimeError("Training requires `pip install -e .[finetune]` in a CUDA-ready environment") from exc
+
+    base = Path(project_root)
+    settings = config["finetune"]
+    generation = config["generation"]
+    source = base / settings["train_file"]
+    if not source.is_file():
+        raise FileNotFoundError(f"RAFT training data not found: {source}")
+    if not torch.cuda.is_available():
+        raise RuntimeError("QLoRA training requires CUDA; no CUDA device is available")
+    device_props = torch.cuda.get_device_properties(0)
+    device_gb = device_props.total_memory / (1024 ** 3)
+    if device_gb > generation["vram_limit_gb"] + 0.5:
+        # The configured ceiling is a cap on intended usage, not a ban on larger cards.
+        max_memory = {0: f"{generation['vram_limit_gb']}GiB", "cpu": "32GiB"}
+    else:
+        max_memory = {0: f"{min(generation['vram_limit_gb'], device_gb - 0.25):.1f}GiB", "cpu": "32GiB"}
+
+    records = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not records:
+        raise ValueError(f"RAFT training file is empty: {source}")
+    tokenizer = AutoTokenizer.from_pretrained(generation["base_model"], use_fast=True)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    quantization = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                      bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.float16)
+    model = AutoModelForCausalLM.from_pretrained(
+        generation["base_model"], quantization_config=quantization, device_map="auto", max_memory=max_memory,
+        torch_dtype=torch.float16, low_cpu_mem_usage=True,
+    )
+    model.config.use_cache = False
+    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    model = get_peft_model(model, LoraConfig(
+        r=settings["lora_rank"], lora_alpha=settings["lora_alpha"], lora_dropout=settings["lora_dropout"],
+        bias="none", task_type="CAUSAL_LM",
+        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+    ))
+
+    max_length = settings["max_seq_length"]
+    def tokenize_record(row: dict) -> dict:
+        context = "\n\n".join(f"[{part['chunk_id']}] {part['text']}" for part in row["context"])
+        user_text = ("Answer only from the supplied evidence. Cite every answer with the supporting "
+                     "chunk ID in square brackets. If evidence is insufficient, say so.\n\n"
+                     f"Evidence:\n{context}\n\nQuestion: {row['question']}")
+        prompt = tokenizer.apply_chat_template([{"role": "user", "content": user_text}],
+                                               tokenize=False, add_generation_prompt=True)
+        complete = tokenizer.apply_chat_template([
+            {"role": "user", "content": user_text},
+            {"role": "assistant", "content": row["answer"]},
+        ], tokenize=False, add_generation_prompt=False)
+        prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
+        encoded = tokenizer(complete, truncation=True, max_length=max_length, add_special_tokens=False)
+        labels = list(encoded["input_ids"])
+        labels[:min(len(prompt_ids), len(labels))] = [-100] * min(len(prompt_ids), len(labels))
+        return {**encoded, "labels": labels}
+
+    dataset = Dataset.from_list(records).map(tokenize_record, remove_columns=list(records[0].keys()))
+    output_dir = base / settings["adapter_output_dir"]
+    args = TrainingArguments(
+        output_dir=str(output_dir), max_steps=settings["max_steps"],
+        per_device_train_batch_size=settings["per_device_train_batch_size"],
+        gradient_accumulation_steps=settings["gradient_accumulation_steps"],
+        learning_rate=settings["learning_rate"], warmup_ratio=0.03, lr_scheduler_type="cosine",
+        logging_steps=10, save_steps=100, save_total_limit=2, eval_strategy="no",
+        fp16=True, bf16=False, gradient_checkpointing=True,
+        optim="paged_adamw_8bit", report_to="none", remove_unused_columns=False,
+        dataloader_pin_memory=True,
+    )
+    trainer = Trainer(model=model, args=args, train_dataset=dataset,
+                      data_collator=DataCollatorForSeq2Seq(tokenizer, padding=True, label_pad_token_id=-100))
+    torch.cuda.reset_peak_memory_stats()
+    result = trainer.train()
+    model.save_pretrained(output_dir)
+    tokenizer.save_pretrained(output_dir)
+    metrics = {**result.metrics, "peak_vram_gb": torch.cuda.max_memory_allocated() / (1024 ** 3),
+               "gpu_name": torch.cuda.get_device_name(0), "examples": len(dataset)}
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "training_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    return metrics
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Fine-tune a QLoRA adapter from RAFT examples")
+    parser.add_argument("--config", default="configs/pipeline.yaml")
+    parser.add_argument("--root", default=".")
+    args = parser.parse_args()
+    from domain_rag.config import load_config
+    print(json.dumps(train(load_config(args.config), args.root), indent=2))
+
+
+if __name__ == "__main__":
+    main()

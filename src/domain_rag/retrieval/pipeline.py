@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from domain_rag.ingest.pipeline import Chunk
 from domain_rag.retrieval.bm25 import BM25Index
@@ -51,7 +51,7 @@ def reciprocal_rank_fusion(*rankings: list[tuple[Chunk, float]], rrf_k: int = 60
 class HybridRetriever:
     """One switchable API for BM25, dense, hybrid, and hybrid plus reranking."""
 
-    MODES = {"bm25", "dense", "hybrid", "hybrid_rerank"}
+    MODES: ClassVar[set[str]] = {"bm25", "dense", "hybrid", "hybrid_rerank"}
 
     def __init__(self, bm25: BM25Index, dense: Searcher | None = None, reranker: Reranker | None = None):
         self.bm25, self.dense, self.reranker = bm25, dense, reranker

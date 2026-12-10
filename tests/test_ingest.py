@@ -1,4 +1,11 @@
-from domain_rag.ingest.pipeline import Chunk, chunk_records, run_ingestion, split_by_document, validate_eval_gold, whitespace_tokenize
+from domain_rag.ingest.pipeline import (
+    Chunk,
+    chunk_records,
+    run_ingestion,
+    split_by_document,
+    validate_eval_gold,
+    whitespace_tokenize,
+)
 
 
 def _chunks():

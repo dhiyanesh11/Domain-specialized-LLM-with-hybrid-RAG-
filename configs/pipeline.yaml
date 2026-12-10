@@ -25,6 +25,18 @@ generation:
   max_new_tokens: 256
   vram_limit_gb: 6
 
+finetune:
+  train_file: data/processed/raft_train.jsonl
+  adapter_output_dir: outputs/raft-adapter
+  max_steps: 300
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+  max_seq_length: 1536
+  learning_rate: 0.0002
+  lora_rank: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+
 verification:
   nli_model: cross-encoder/nli-deberta-v3-small
   supported_fraction_threshold: 0.6

@@ -13,6 +13,7 @@ dependencies = ["PyYAML>=6.0"]
 [project.optional-dependencies]
 ingest = ["beautifulsoup4>=4.12", "PyMuPDF>=1.24", "transformers>=4.45"]
 retrieval = ["qdrant-client>=1.12", "sentence-transformers>=3.2"]
+finetune = ["torch>=2.4", "transformers>=4.45", "datasets>=3.0", "peft>=0.13", "bitsandbytes>=0.44", "accelerate>=1.0"]
 dev = ["pytest>=8.0", "ruff>=0.8"]
 
 [tool.setuptools.packages.find]

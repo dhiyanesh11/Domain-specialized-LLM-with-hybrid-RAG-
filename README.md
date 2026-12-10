@@ -6,6 +6,7 @@ Build a small domain-specific assistant with document-grounded answers, citation
 
 1. **Document ingestion:** extracts PDF and HTML content, chunks by the configured Qwen tokenizer, attaches stable source metadata, splits entire documents into train and test sets, and validates frozen evaluation references against held-out chunks.
 2. **Retrieval:** provides BM25, Qdrant dense search, reciprocal rank fusion, cross-encoder reranking, and one `retrieve(query, k, mode)` API for `bm25`, `dense`, `hybrid`, and `hybrid_rerank`.
+3. **RAFT fine-tuning:** assembles train-only QA with gold chunks and distractors, creates evidence-free abstention examples, writes a deterministic human spot-check sample, and trains a 4-bit QLoRA adapter with gradient checkpointing on CUDA.
 
 ## Setup
 
@@ -30,4 +31,4 @@ Start a local Qdrant instance before building a retrieval index. Retrieval compo
 
 ## Checkpoints
 
-Run unit tests with `pytest`. GPU checks and full model training require a local CUDA-enabled PyTorch environment; those are not run as part of CPU-only setup.
+Run unit tests with `pytest`. Prepare reviewed QA JSONL records containing `question`, `answer`, and `gold_chunk_ids` (or `unanswerable: true`), then use `build_raft_examples` and `write_spot_check` from `domain_rag.finetune.raft`. Inspect the generated review sample before writing the full training file with `write_raft`. Train with `python -m domain_rag.finetune.train` in a CUDA-enabled PyTorch environment. GPU checks and full model training require the local RTX 4050 and are not run in CPU-only setup.

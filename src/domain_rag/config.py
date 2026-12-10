@@ -10,6 +10,9 @@ REQUIRED_KEYS = {
     "ingest": {"input_dir", "output_dir", "chunk_size", "chunk_overlap", "train_fraction"},
     "retrieval": {"mode", "embedding_model", "top_k"},
     "generation": {"base_model", "load_in_4bit", "max_new_tokens", "vram_limit_gb"},
+    "finetune": {"train_file", "adapter_output_dir", "max_steps", "per_device_train_batch_size",
+                 "gradient_accumulation_steps", "max_seq_length", "learning_rate", "lora_rank",
+                 "lora_alpha", "lora_dropout"},
     "verification": {"nli_model", "supported_fraction_threshold"},
     "evaluation": {"frozen_set_path", "sample_size"},
 }
@@ -21,11 +24,11 @@ def load_config(path: str | Path) -> dict[str, Any]:
     with config_path.open("r", encoding="utf-8") as stream:
         config = yaml.safe_load(stream)
     if not isinstance(config, dict):
-        raise ValueError(f"Configuration must be a YAML mapping: {config_path}")
+        raise TypeError(f"Configuration must be a YAML mapping: {config_path}")
     for section, keys in REQUIRED_KEYS.items():
         values = config.get(section)
         if not isinstance(values, dict):
-            raise ValueError(f"Missing configuration section: {section}")
+            raise TypeError(f"Missing configuration section: {section}")
         missing = keys - values.keys()
         if missing:
             raise ValueError(f"Missing keys in {section}: {', '.join(sorted(missing))}")
