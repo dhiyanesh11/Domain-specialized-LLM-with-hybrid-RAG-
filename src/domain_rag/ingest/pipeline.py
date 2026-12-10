@@ -148,7 +148,14 @@ def validate_eval_gold(eval_rows: list[dict], test_chunks: list[Chunk]) -> None:
     """Ensure every answerable frozen eval row points to a held-out chunk."""
     valid_ids = {chunk.chunk_id for chunk in test_chunks}
     for i, row in enumerate(eval_rows):
+        if not isinstance(row.get("question"), str) or not row["question"].strip():
+            raise ValueError(f"Eval row {i} must include a non-empty question")
         gold = row.get("gold_chunk_ids", [])
+        if not isinstance(gold, list) or any(not isinstance(chunk_id, str) or not chunk_id.strip()
+                                             for chunk_id in gold):
+            raise ValueError(f"Eval row {i} gold_chunk_ids must be a list of non-empty chunk IDs")
+        if row.get("unanswerable", False) and gold:
+            raise ValueError(f"Unanswerable eval row {i} must not name gold chunks")
         if not row.get("unanswerable", False) and not gold:
             raise ValueError(f"Eval row {i} must include gold_chunk_ids or be unanswerable")
         missing = set(gold) - valid_ids

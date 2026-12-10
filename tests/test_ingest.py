@@ -61,6 +61,23 @@ def test_eval_gold_must_resolve_to_test_chunk():
         raise AssertionError("Expected invalid gold reference to fail")
 
 
+def test_eval_rows_require_questions_and_valid_gold_lists():
+    test = [Chunk("d", "s", 1, "d:1", "body")]
+    for row, message in [
+        ({"question": " ", "gold_chunk_ids": ["d:1"]}, "non-empty question"),
+        ({"question": "q", "gold_chunk_ids": "d:1"}, "list of non-empty chunk IDs"),
+        ({"question": "q", "gold_chunk_ids": [""]}, "list of non-empty chunk IDs"),
+        ({"question": "q", "gold_chunk_ids": ["d:1"], "unanswerable": True},
+         "must not name gold chunks"),
+    ]:
+        try:
+            validate_eval_gold([row], test)
+        except ValueError as exc:
+            assert message in str(exc)
+        else:
+            raise AssertionError(f"Expected invalid eval row to fail: {row}")
+
+
 def test_run_ingestion_writes_separate_document_splits(tmp_path):
     from domain_rag.config import load_config
     raw = tmp_path / "data/raw"
