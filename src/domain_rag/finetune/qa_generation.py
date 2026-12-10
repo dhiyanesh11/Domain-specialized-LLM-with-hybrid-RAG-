@@ -21,16 +21,18 @@ def validate_generated_qa(payload: list[dict[str, Any]], allowed_chunk_ids: set[
     for i, row in enumerate(payload):
         if not isinstance(row, dict):
             raise TypeError(f"Generated QA row {i} must be a JSON object")
-        question = str(row.get("question", "")).strip()
-        answer = str(row.get("answer", "")).strip()
+        question = row.get("question")
+        answer = row.get("answer")
         ids = row.get("gold_chunk_ids", [])
-        if (not question or not answer or not isinstance(ids, list) or not ids
-                or not all(isinstance(chunk_id, str) for chunk_id in ids)):
+        if (not isinstance(question, str) or not question.strip()
+                or not isinstance(answer, str) or not answer.strip()
+                or not isinstance(ids, list) or not ids
+                or not all(isinstance(chunk_id, str) and chunk_id.strip() for chunk_id in ids)):
             raise ValueError(f"Generated QA row {i} is missing a question, answer, or gold chunks")
         missing = set(ids) - allowed_chunk_ids
         if missing:
             raise ValueError(f"Generated QA row {i} cites non-train chunks: {sorted(missing)}")
-        records.append(QARecord(question, answer, list(dict.fromkeys(ids))))
+        records.append(QARecord(question.strip(), answer.strip(), list(dict.fromkeys(ids))))
     return records
 
 

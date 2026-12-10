@@ -26,3 +26,13 @@ def test_qa_generator_cannot_cite_unknown_or_held_out_chunk():
     with pytest.raises(ValueError, match="non-train chunks"):
         validate_generated_qa([{"question": "q", "answer": "a", "gold_chunk_ids": ["test:1"]}],
                               {"train:1"})
+
+
+@pytest.mark.parametrize("row", [
+    {"question": 42, "answer": "answer", "gold_chunk_ids": ["train:1"]},
+    {"question": "question", "answer": None, "gold_chunk_ids": ["train:1"]},
+    {"question": "question", "answer": "answer", "gold_chunk_ids": [""]},
+])
+def test_qa_generator_rejects_malformed_field_types(row):
+    with pytest.raises(ValueError, match="missing a question, answer, or gold chunks"):
+        validate_generated_qa([row], {"train:1"})
