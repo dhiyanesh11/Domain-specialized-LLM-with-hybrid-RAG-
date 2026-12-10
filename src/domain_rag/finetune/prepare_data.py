@@ -8,9 +8,24 @@ from pathlib import Path
 
 from domain_rag.config import load_config
 from domain_rag.finetune.qa_generation import generate_qa_pairs, write_qa
-from domain_rag.finetune.raft import build_raft_examples, load_qa, write_raft, write_spot_check
+from domain_rag.finetune.raft import (
+    build_raft_examples,
+    load_qa,
+    validate_train_eval_isolation,
+    write_raft,
+    write_spot_check,
+)
 from domain_rag.ingest.pipeline import read_jsonl
 from domain_rag.logging_config import configure_logging
+
+
+def load_isolated_chunks(config: dict, root: str | Path):
+    """Load prepared splits and fail before QA generation if any source document leaked."""
+    base = Path(root) / config["ingest"]["output_dir"]
+    train_chunks = read_jsonl(base / "train_chunks.jsonl")
+    test_chunks = read_jsonl(base / "test_chunks.jsonl")
+    validate_train_eval_isolation(train_chunks, test_chunks, [])
+    return train_chunks, test_chunks
 
 
 def main() -> None:
@@ -25,7 +40,7 @@ def main() -> None:
     configure_logging(config)
     root = Path(args.root)
     settings = config["finetune"]
-    train_chunks = read_jsonl(root / config["ingest"]["output_dir"] / "train_chunks.jsonl")
+    train_chunks, _test_chunks = load_isolated_chunks(config, root)
     if args.generate_qa:
         model = settings.get("qa_model") or os.environ.get("OPENAI_QA_MODEL")
         records = generate_qa_pairs(train_chunks, model, settings["qa_per_chunk"],
