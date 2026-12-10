@@ -54,3 +54,16 @@ def test_query_returns_schema_and_only_retrieved_citations():
     assert body["answer"].startswith("It uses")
     assert [citation["chunk_id"] for citation in body["citations"]] == ["doc:1"]
     assert body["citations"][0]["page"] == 3
+
+
+def test_api_loads_chunks_from_configured_ingest_directory(tmp_path, monkeypatch):
+    import api.app as api_module
+
+    chunk = Chunk("doc", "section", 1, "doc:1", "body")
+    loaded_paths = []
+    monkeypatch.setattr(api_module, "read_jsonl", lambda path: loaded_paths.append(path) or [chunk])
+    monkeypatch.setattr(api_module, "build_retriever", lambda _config, chunks: RetrieverStub(chunks))
+    create_app({**config(), "ingest": {"output_dir": "prepared/custom"}}, tmp_path,
+               generator=GeneratorStub("{}"), verifier=VerifierStub())
+    assert loaded_paths == [tmp_path / "prepared/custom/train_chunks.jsonl",
+                            tmp_path / "prepared/custom/test_chunks.jsonl"]

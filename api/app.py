@@ -67,8 +67,9 @@ def create_app(
     root = Path(project_root)
     settings = config or load_config(root / "configs/pipeline.yaml")
     if retriever is None:
-        chunks = read_jsonl(root / "data/processed/train_chunks.jsonl")
-        chunks += read_jsonl(root / "data/processed/test_chunks.jsonl")
+        output_dir = root / settings["ingest"]["output_dir"]
+        chunks = read_jsonl(output_dir / "train_chunks.jsonl")
+        chunks += read_jsonl(output_dir / "test_chunks.jsonl")
         if not chunks:
             raise ValueError("No ingested chunks found. Run document ingestion before starting the API.")
         retriever = build_retriever(settings, chunks)
