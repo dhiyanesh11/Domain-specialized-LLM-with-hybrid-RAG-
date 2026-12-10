@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from domain_rag.eval import run as eval_runner
 from domain_rag.eval.harness import REQUIRED_SYSTEMS, audit_retrieval_recall, run_evaluation
 from domain_rag.ingest.pipeline import Chunk
 
@@ -12,6 +13,20 @@ class ModeRetriever:
 
     def retrieve(self, query, k=10, mode="hybrid"):
         return [(chunk, 1.0) for chunk in self.results[mode][:k]]
+
+
+def test_evaluation_loads_chunks_from_configured_ingest_directory(tmp_path, monkeypatch):
+    paths = []
+
+    def fake_read_jsonl(path):
+        paths.append(path)
+        return [path.name]
+
+    monkeypatch.setattr(eval_runner, "read_jsonl", fake_read_jsonl)
+    chunks = eval_runner._load_corpus({"ingest": {"output_dir": "prepared/custom"}}, tmp_path)
+    assert chunks == ["train_chunks.jsonl", "test_chunks.jsonl"]
+    assert paths == [tmp_path / "prepared/custom/train_chunks.jsonl",
+                     tmp_path / "prepared/custom/test_chunks.jsonl"]
 
 
 def test_harness_scores_all_systems_on_identical_questions_and_writes_files(tmp_path):

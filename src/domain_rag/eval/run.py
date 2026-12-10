@@ -11,7 +11,7 @@ from domain_rag.config import load_config
 from domain_rag.eval.harness import audit_retrieval_recall, load_frozen_set, run_evaluation
 from domain_rag.eval.judge import OpenAICompatibleJudge
 from domain_rag.generation import LocalGenerator
-from domain_rag.ingest.pipeline import read_jsonl
+from domain_rag.ingest.pipeline import Chunk, read_jsonl
 from domain_rag.logging_config import configure_logging
 from domain_rag.retrieval.pipeline import build_retriever
 from domain_rag.verify.nli import NLIClaimVerifier
@@ -50,12 +50,18 @@ class ModelPool:
         return self.generator.generate(prompt)
 
 
+def _load_corpus(config: dict, root: Path) -> list[Chunk]:
+    """Load the prepared train and test chunks from the configured ingestion path."""
+    output_dir = root / config["ingest"]["output_dir"]
+    return (read_jsonl(output_dir / "train_chunks.jsonl")
+            + read_jsonl(output_dir / "test_chunks.jsonl"))
+
+
 def run(config: dict, project_root: str | Path = ".", sample_size: int | None = None) -> dict:
     root = Path(project_root)
     evaluation = config["evaluation"]
     rows = load_frozen_set(root / evaluation["frozen_set_path"], sample_size or evaluation["sample_size"])
-    chunks = read_jsonl(root / "data/processed/train_chunks.jsonl")
-    chunks += read_jsonl(root / "data/processed/test_chunks.jsonl")
+    chunks = _load_corpus(config, root)
     retriever = build_retriever(config, chunks)
     retrieval_report = audit_retrieval_recall(rows, retriever, evaluation["recall_k"])
     retrieval_path = root / evaluation["output_dir"] / "retrieval_modes.json"
