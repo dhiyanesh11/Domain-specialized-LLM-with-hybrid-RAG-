@@ -49,6 +49,13 @@ def tokenize_raft_record(row: dict, tokenizer, max_length: int) -> dict:
     return {"input_ids": input_ids, "attention_mask": [1] * len(input_ids), "labels": labels}
 
 
+def training_precision_flags(compute_dtype: str) -> dict[str, bool]:
+    """Map the configured quantized compute dtype to mutually exclusive Trainer flags."""
+    if compute_dtype not in {"float16", "bfloat16"}:
+        raise ValueError("compute_dtype must be float16 or bfloat16")
+    return {"fp16": compute_dtype == "float16", "bf16": compute_dtype == "bfloat16"}
+
+
 def train(config: dict, project_root: str | Path = ".") -> dict:
     try:
         import torch
@@ -131,7 +138,7 @@ def train(config: dict, project_root: str | Path = ".") -> dict:
         lr_scheduler_type=settings["scheduler"],
         logging_steps=settings["logging_steps"], save_steps=settings["save_steps"],
         save_total_limit=2, eval_strategy="no",
-        fp16=True, bf16=False, gradient_checkpointing=True,
+        **training_precision_flags(settings["compute_dtype"]), gradient_checkpointing=True,
         optim=settings["optimizer"], report_to="none", remove_unused_columns=False,
         dataloader_pin_memory=True,
     )

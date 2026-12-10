@@ -1,7 +1,7 @@
 import pytest
 
 from domain_rag.finetune.raft import QARecord, build_raft_examples, validate_train_eval_isolation
-from domain_rag.finetune.train import tokenize_raft_record
+from domain_rag.finetune.train import tokenize_raft_record, training_precision_flags
 from domain_rag.ingest.pipeline import Chunk
 
 
@@ -75,3 +75,11 @@ def test_raft_tokenization_rejects_answer_longer_than_sequence_limit():
     row = {"question": "q", "answer": "too long answer", "cited_chunk_ids": [], "context": []}
     with pytest.raises(ValueError, match="Answer tokens exceed"):
         tokenize_raft_record(row, WhitespaceTokenizer(), max_length=3)
+
+
+@pytest.mark.parametrize(("dtype", "expected"), [
+    ("float16", {"fp16": True, "bf16": False}),
+    ("bfloat16", {"fp16": False, "bf16": True}),
+])
+def test_training_precision_matches_configured_dtype(dtype, expected):
+    assert training_precision_flags(dtype) == expected
