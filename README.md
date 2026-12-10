@@ -37,8 +37,11 @@ flowchart LR
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install torch==2.12.1 --index-url https://download.pytorch.org/whl/cu130
 python -m pip install -e ".[ingest,retrieval,finetune,api,dashboard,dev]"
 ```
+
+Install the CUDA build before project extras on Windows so pip does not select a CPU-only PyTorch wheel. The command follows the [official PyTorch 2.12.1 CUDA 13.0 install instructions](https://pytorch.org/get-started/previous-versions/).
 
 Put source PDFs or HTML files in `data/raw/`. Do not commit private or licensed source documents. Frozen evaluation data under `data/eval/` is intentionally ignored by Git.
 

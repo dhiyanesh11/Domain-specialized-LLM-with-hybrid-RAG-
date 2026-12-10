@@ -56,7 +56,7 @@ def train(config: dict, project_root: str | Path = ".") -> dict:
                                       bnb_4bit_compute_dtype=compute_dtype)
     model = AutoModelForCausalLM.from_pretrained(
         generation["base_model"], quantization_config=quantization, device_map="auto", max_memory=max_memory,
-        torch_dtype=compute_dtype, low_cpu_mem_usage=True,
+        dtype=compute_dtype, low_cpu_mem_usage=True,
     )
     model.config.use_cache = False
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)

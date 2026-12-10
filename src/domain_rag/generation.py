@@ -41,7 +41,7 @@ class LocalGenerator:
         self.model = AutoModelForCausalLM.from_pretrained(
             base_model, quantization_config=quantization, device_map="auto",
             max_memory={0: f"{memory_limit}GiB", "cpu": f"{settings['cpu_memory_limit_gb']}GiB"},
-            torch_dtype=compute_dtype,
+            dtype=compute_dtype,
             low_cpu_mem_usage=True,
         )
         if adapter_path:
@@ -55,6 +55,7 @@ class LocalGenerator:
         inputs = self.tokenizer(prompt, return_tensors="pt").to(self.model.device)
         with torch.inference_mode():
             output = self.model.generate(**inputs, max_new_tokens=self.max_new_tokens,
-                                         do_sample=False, pad_token_id=self.tokenizer.eos_token_id)
+                                         do_sample=False, temperature=None, top_p=None, top_k=None,
+                                         pad_token_id=self.tokenizer.eos_token_id)
         generated = output[0, inputs["input_ids"].shape[1]:]
         return self.tokenizer.decode(generated, skip_special_tokens=True).strip()
