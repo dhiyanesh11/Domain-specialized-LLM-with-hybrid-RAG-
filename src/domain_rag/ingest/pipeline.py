@@ -148,6 +148,12 @@ def write_jsonl(chunks: list[Chunk], path: str | Path) -> None:
             stream.write(json.dumps(asdict(chunk), ensure_ascii=False) + "\n")
 
 
+def read_jsonl(path: str | Path) -> list[Chunk]:
+    """Read stored chunk records written by :func:`write_jsonl`."""
+    with Path(path).open(encoding="utf-8") as stream:
+        return [Chunk(**json.loads(line)) for line in stream if line.strip()]
+
+
 def run_ingestion(config: dict, root: str | Path = ".") -> tuple[list[Chunk], list[Chunk]]:
     """Run configured ingestion over supported files and write train/test chunk JSONL."""
     base = Path(root)

@@ -1,0 +1,46 @@
+import json
+
+from fastapi.testclient import TestClient
+
+from api.app import create_app
+from domain_rag.ingest.pipeline import Chunk
+
+
+class RetrieverStub:
+    def __init__(self, chunks):
+        self.chunks = chunks
+
+    def retrieve(self, query, k=10, mode="hybrid"):
+        return [(chunk, 1.0) for chunk in self.chunks[:k]]
+
+
+class GeneratorStub:
+    def __init__(self, text):
+        self.text = text
+
+    def generate(self, prompt):
+        return self.text
+
+
+def config():
+    return {"retrieval": {"mode": "hybrid", "top_k": 5}}
+
+
+def test_health_reports_model_and_index_loaded():
+    chunk = Chunk("doc", "section", 1, "doc:1", "body")
+    client = TestClient(create_app(config(), retriever=RetrieverStub([chunk]), generator=GeneratorStub("{}")))
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "model_loaded": True, "index_loaded": True}
+
+
+def test_query_returns_schema_and_only_retrieved_citations():
+    chunk = Chunk("doc", "section", 3, "doc:1", "The device uses a 12 volt supply.")
+    generator = GeneratorStub(json.dumps({"answer": "It uses 12 volts [doc:1].", "citations": ["doc:1", "invented:0"], "confidence": 0.9}))
+    client = TestClient(create_app(config(), retriever=RetrieverStub([chunk]), generator=generator))
+    response = client.post("/query", json={"question": "What supply?"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer"].startswith("It uses")
+    assert [citation["chunk_id"] for citation in body["citations"]] == ["doc:1"]
+    assert body["citations"][0]["page"] == 3
