@@ -23,7 +23,7 @@ class NLIClaimVerifier:
                 from sentence_transformers import CrossEncoder
             except ImportError as exc:
                 raise RuntimeError("NLI verification requires `pip install -e .[retrieval]`") from exc
-                model = CrossEncoder(model_name, device="cpu")
+            model = CrossEncoder(model_name, device="cpu")
         self.model = model
         self.supported_fraction_threshold = supported_fraction_threshold
         self.entailment_threshold = entailment_threshold

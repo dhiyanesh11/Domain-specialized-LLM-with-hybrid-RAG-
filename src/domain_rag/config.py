@@ -8,7 +8,7 @@ import yaml
 REQUIRED_KEYS = {
     "project": {"seed", "log_level"},
     "ingest": {"input_dir", "output_dir", "chunk_size", "chunk_overlap", "train_fraction"},
-    "retrieval": {"mode", "embedding_model", "top_k", "rrf_k"},
+    "retrieval": {"mode", "qdrant_url", "collection", "embedding_model", "reranker_model", "top_k", "rrf_k"},
     "generation": {"base_model", "load_in_4bit", "max_new_tokens", "vram_limit_gb",
                    "bnb_quant_type", "bnb_double_quant", "compute_dtype", "cpu_memory_limit_gb",
                    "smoke_vram_limit_gb"},

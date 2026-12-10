@@ -1,4 +1,6 @@
 import re
+import sys
+from types import SimpleNamespace
 
 from domain_rag.ingest.pipeline import Chunk
 from domain_rag.verify.nli import NLIClaimVerifier
@@ -52,3 +54,18 @@ def test_unrelated_citation_is_unsupported():
     unrelated = Chunk("b", "warranty", 1, "b:1", "The warranty lasts for two years.")
     result = verifier().verify("Maximum pressure is 12 bar. [b:1]", ["b:1"], [claim, unrelated])
     assert not result["claims"][0]["supported"]
+
+
+def test_verifier_constructs_cross_encoder_when_not_injected(monkeypatch):
+    constructed = []
+
+    class CrossEncoderStub(EntailmentStub):
+        def __init__(self, model_name, device):
+            constructed.append((model_name, device))
+            self.model = SimpleNamespace(config=SimpleNamespace(id2label={0: "contradiction", 1: "neutral",
+                                                                          2: "entailment"}))
+
+    monkeypatch.setitem(sys.modules, "sentence_transformers", SimpleNamespace(CrossEncoder=CrossEncoderStub))
+    instance = NLIClaimVerifier("test-nli-model")
+    assert constructed == [("test-nli-model", "cpu")]
+    assert instance.model is not None
