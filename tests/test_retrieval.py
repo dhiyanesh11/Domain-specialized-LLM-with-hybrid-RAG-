@@ -62,14 +62,17 @@ def test_qdrant_upsert_removes_stale_points_in_pages():
                           ([SimpleNamespace(id="stale-2")], None)]
             self.deleted = []
             self.upserted = []
+            self.events = []
 
         def scroll(self, **_kwargs):
             return self.pages.pop(0)
 
         def delete(self, **kwargs):
+            self.events.append("delete")
             self.deleted.extend(kwargs["points_selector"].points)
 
         def upsert(self, **kwargs):
+            self.events.append("upsert")
             self.upserted.extend(kwargs["points"])
 
     class ModelStub:
@@ -95,3 +98,4 @@ def test_qdrant_upsert_removes_stale_points_in_pages():
 
     assert store._client.deleted == ["stale-1", "stale-2"]
     assert len(store._client.upserted) == 1
+    assert store._client.events == ["upsert", "delete", "delete"]

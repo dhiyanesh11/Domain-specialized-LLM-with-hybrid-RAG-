@@ -37,7 +37,6 @@ class QdrantDenseStore:
         if len(chunk_ids) != len(set(chunk_ids)):
             raise ValueError("Qdrant upsert received duplicate chunk IDs")
         point_ids = {str(uuid.uuid5(uuid.NAMESPACE_URL, chunk_id)) for chunk_id in chunk_ids}
-        self._remove_stale_points(point_ids, batch_size)
         for offset in range(0, len(chunks), batch_size):
             batch = chunks[offset:offset + batch_size]
             vectors = self._encoder.encode([chunk.text for chunk in batch], normalize_embeddings=True)
@@ -51,6 +50,7 @@ class QdrantDenseStore:
                 for chunk, vector in zip(batch, vectors, strict=True)
             ]
             self._client.upsert(collection_name=self.collection, points=points, wait=True)
+        self._remove_stale_points(point_ids, batch_size)
 
     def _remove_stale_points(self, current_ids: set[str], batch_size: int) -> None:
         """Remove points left behind when the prepared corpus changes."""
