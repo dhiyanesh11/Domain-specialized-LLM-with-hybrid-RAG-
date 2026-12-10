@@ -9,7 +9,7 @@ from domain_rag.verify.nli import NLIClaimVerifier
 class EntailmentStub:
     def predict(self, pairs, apply_softmax=True, convert_to_numpy=True):
         result = []
-        for claim, evidence in pairs:
+        for evidence, claim in pairs:
             claim_words = set(re.findall(r"\w+", claim.casefold())) - {"the", "is", "a", "an", "it", "was"}
             evidence_words = set(re.findall(r"\w+", evidence.casefold()))
             score = 0.96 if claim_words <= evidence_words else 0.01
@@ -41,6 +41,21 @@ def test_changed_date_is_unsupported():
     chunk = Chunk("doc", "spec", 1, "doc:1", "The device was released on March 12 2024.")
     result = verifier().verify("The device was released on March 12 2025. [doc:1]", ["doc:1"], [chunk])
     assert not result["claims"][0]["supported"]
+
+
+def test_supported_sentence_survives_unrelated_text_in_same_chunk():
+    class SentenceOnlyNLI:
+        def predict(self, pairs, apply_softmax=True, convert_to_numpy=True):
+            return [[0.01, 0.01, 0.98 if premise == "The valve opens at four bar." else 0.01]
+                    for premise, _hypothesis in pairs]
+
+    chunk = Chunk("doc", "spec", 1, "doc:1",
+                  "The valve opens at four bar. The warranty lasts for two years.")
+    result = NLIClaimVerifier("unused", 0.6, 0.7, model=SentenceOnlyNLI()).verify(
+        "The valve opens at four bar. [doc:1]", ["doc:1"], [chunk]
+    )
+    assert not result["abstained"]
+    assert result["citations"] == ["doc:1"]
 
 
 def test_unanswerable_response_abstains():

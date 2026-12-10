@@ -65,10 +65,26 @@ class NLIClaimVerifier:
             pending.append((len(claims), clean, ids))
             claims.append({"claim": clean, "citations": ids, "supported": False, "entailment": 0.0})
 
-        pairs = [(claim, evidence_by_id[chunk_id]) for _, claim, ids in pending for chunk_id in ids]
-        scores = iter(self._entailment_scores(pairs)) if pairs else iter(())
+        # NLI models take the supporting premise first and the claim to verify second.
+        # Check each sentence as well as the whole chunk: irrelevant neighboring sentences
+        # can otherwise make a supported short claim look neutral to a small NLI model.
+        pairs: list[tuple[str, str]] = []
+        pair_groups: list[tuple[int, list[tuple[int, int]]]] = []
         for index, claim, ids in pending:
-            evidence_scores = [next(scores) for _ in ids]
+            ranges = []
+            for chunk_id in ids:
+                evidence = evidence_by_id[chunk_id]
+                premises = list(dict.fromkeys([
+                    evidence,
+                    *(part.strip() for part in re.split(r"(?<=[.!?])\s+|\n+", evidence) if part.strip()),
+                ]))
+                start = len(pairs)
+                pairs.extend((premise, claim) for premise in premises)
+                ranges.append((start, len(pairs)))
+            pair_groups.append((index, ranges))
+        scores = self._entailment_scores(pairs) if pairs else []
+        for index, ranges in pair_groups:
+            evidence_scores = [max(scores[start:end], default=0.0) for start, end in ranges]
             best = max(evidence_scores, default=0.0)
             claims[index]["entailment"] = best
             claims[index]["supported"] = best >= self.entailment_threshold
