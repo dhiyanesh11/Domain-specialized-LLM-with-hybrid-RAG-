@@ -35,6 +35,14 @@ def test_identical_files_with_distinct_names_get_distinct_document_ids(tmp_path)
     assert chunks_a[0].chunk_id != chunks_b[0].chunk_id
 
 
+def test_decoded_text_is_rechecked_against_token_limit():
+    encode = lambda text: text.split()
+    decode = lambda tokens: " ".join(tokens) + " extra"
+    chunks = chunk_records([("s", 1, "one two three four five six")], "doc", 4, 1, encode, decode)
+    assert chunks
+    assert all(len(encode(chunk.text)) <= 4 for chunk in chunks)
+
+
 def test_document_split_has_no_leakage_and_is_deterministic():
     chunks = _chunks()
     train, test = split_by_document(chunks, 0.75, seed=7)

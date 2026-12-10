@@ -97,17 +97,28 @@ def chunk_records(
     for section, page, text in records:
         tokens = encode(text)
         step = chunk_size - overlap
-        for start in range(0, len(tokens), step):
-            part = tokens[start:start + chunk_size]
-            if not part:
-                continue
+        start = 0
+        while start < len(tokens):
+            end = min(start + chunk_size, len(tokens))
+            part = tokens[start:end]
             content = decode(part) if decode else " ".join(str(token) for token in part)
             content = content.strip()
+            # Some tokenizer decoders normalize boundaries. Re-encode the text we
+            # actually persist so no stored chunk can exceed the configured limit.
+            while content and len(encode(content)) > chunk_size:
+                end -= 1
+                if end <= start:
+                    raise ValueError("Tokenizer decode cannot be round-tripped within chunk_size")
+                part = tokens[start:end]
+                content = (decode(part) if decode else " ".join(str(token) for token in part)).strip()
             if not content:
+                start = max(start + 1, end)
                 continue
             ordinal = len(result)
             chunk_id = f"{doc_id}:{ordinal:06d}"
             result.append(Chunk(doc_id, section, page, chunk_id, content))
+            next_start = start + step
+            start = min(end, next_start)
     return result
 
 
