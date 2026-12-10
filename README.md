@@ -10,6 +10,27 @@ Build a small domain-specific assistant with document-grounded answers, citation
 4. **RAG API:** wires retrieval to base or adapter inference and returns structured answers with citations restricted to retrieved chunks.
 5. **Claim verification:** splits answers into claims, verifies cited evidence with an NLI cross encoder, removes unsupported claims, and abstains below the configured support threshold.
 6. **Evaluation and dashboard:** compares base, RAG-only, fine-tuned-only, and hybrid systems on identical frozen question IDs, writing per-system metrics and question-level results for the Streamlit dashboard.
+7. **Deployment:** includes CUDA-enabled API and dashboard containers with Qdrant persistence and health checks.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Docs[PDF / HTML] --> Ingest[Extract, clean, chunk]
+  Ingest --> Split[Train / held-out split]
+  Split --> BM25[BM25 index]
+  Split --> Qdrant[Qdrant + BGE embeddings]
+  BM25 --> RRF[Reciprocal rank fusion]
+  Qdrant --> RRF
+  RRF --> Rerank[Cross-encoder reranker]
+  Rerank --> Prompt[Grounded prompt]
+  Prompt --> Model[Qwen base or QLoRA adapter]
+  Model --> Verify[Claim-level NLI verification]
+  Verify --> API[FastAPI]
+  API --> Dashboard[Streamlit]
+  Verify --> Eval[Shared-set evaluation]
+  Eval --> Dashboard
+```
 
 ## Setup
 
@@ -37,3 +58,17 @@ Start a local Qdrant instance before building a retrieval index. Retrieval compo
 Run unit tests with `pytest`. Prepare reviewed QA JSONL records containing `question`, `answer`, and `gold_chunk_ids` (or `unanswerable: true`), then use `build_raft_examples` and `write_spot_check` from `domain_rag.finetune.raft`. Inspect the generated review sample before writing the full training file with `write_raft`. Train with `python -m domain_rag.finetune.train` in a CUDA-enabled PyTorch environment.
 
 After generating a frozen eval set and a fine-tuned adapter, run `python -m domain_rag.eval.run --sample-size 10`. Set `evaluation.judge_model` and `OPENAI_API_KEY` to use an external model judge; otherwise answer correctness uses normalized exact match. Results are written under `outputs/evaluation/`. Launch the dashboard with `streamlit run dashboard/app.py`.
+
+## Docker
+
+Run ingestion first so `data/processed/train_chunks.jsonl` and `test_chunks.jsonl` exist. Then run:
+
+```powershell
+docker compose up --build
+```
+
+The API is at `http://localhost:8000`, the dashboard is at `http://localhost:8501`, and Qdrant is at `http://localhost:6333`. Docker Desktop with WSL 2 GPU support and a compatible NVIDIA driver is required for the model container. The image uses an official CUDA-enabled PyTorch runtime, and downloaded model weights are kept in a named volume.
+
+## Benchmarks
+
+No benchmark numbers are included yet. Run the shared frozen set after adding the corpus, reviewing QA, and completing local adapter training; the harness writes the measured comparisons and per-question results to `outputs/evaluation/`.

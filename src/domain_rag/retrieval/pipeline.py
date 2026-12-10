@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import ClassVar, Protocol
 
 from domain_rag.ingest.pipeline import Chunk
@@ -87,7 +88,8 @@ def build_retriever(config: dict, chunks: list[Chunk]) -> HybridRetriever:
 
     settings = config["retrieval"]
     sparse = BM25Index(chunks)
-    dense = QdrantDenseStore(settings["qdrant_url"], settings["collection"], settings["embedding_model"])
+    dense = QdrantDenseStore(os.environ.get("QDRANT_URL", settings["qdrant_url"]),
+                             settings["collection"], settings["embedding_model"])
     dense.upsert(chunks)
     reranker = CrossEncoderReranker(settings["reranker_model"])
     return HybridRetriever(sparse, dense, reranker)

@@ -16,6 +16,7 @@ retrieval = ["qdrant-client>=1.12", "sentence-transformers>=3.2"]
 finetune = ["torch>=2.4", "transformers>=4.45", "datasets>=3.0", "peft>=0.13", "bitsandbytes>=0.44", "accelerate>=1.0"]
 api = ["fastapi>=0.115", "uvicorn[standard]>=0.30"]
 dashboard = ["streamlit>=1.40", "pandas>=2.2"]
+all = ["beautifulsoup4>=4.12", "PyMuPDF>=1.24", "transformers>=4.45", "qdrant-client>=1.12", "sentence-transformers>=3.2", "torch>=2.4", "datasets>=3.0", "peft>=0.13", "bitsandbytes>=0.44", "accelerate>=1.0", "fastapi>=0.115", "uvicorn[standard]>=0.30", "streamlit>=1.40", "pandas>=2.2"]
 dev = ["pytest>=8.0", "ruff>=0.8"]
 
 [tool.setuptools.packages.find]
