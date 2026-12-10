@@ -2,7 +2,7 @@
 
 Build a small domain-specific assistant with document-grounded answers, citations, abstention, and evaluation. The pipeline is designed for a 6 GB GPU and QLoRA fine-tuning of Qwen2.5-1.5B.
 
-## Completed modules
+## Implemented modules
 
 1. **Document ingestion:** extracts PDF and HTML content, chunks by the configured Qwen tokenizer, attaches stable source metadata, splits entire documents into train and test sets, and validates frozen evaluation references against held-out chunks.
 2. **Retrieval:** provides BM25, Qdrant dense search, reciprocal rank fusion, cross-encoder reranking, and one `retrieve(query, k, mode)` API for `bm25`, `dense`, `hybrid`, and `hybrid_rerank`.
@@ -11,6 +11,17 @@ Build a small domain-specific assistant with document-grounded answers, citation
 5. **Claim verification:** splits answers into claims, verifies cited evidence with an NLI cross encoder, removes unsupported claims, and abstains below the configured support threshold.
 6. **Evaluation and dashboard:** compares base, RAG-only, fine-tuned-only, and hybrid systems on identical frozen question IDs, writing per-system metrics and question-level results for the Streamlit dashboard.
 7. **Deployment:** includes CUDA-enabled API and dashboard containers with Qdrant persistence and health checks.
+
+The modules have unit-tested implementations, but not every end-to-end checkpoint has passed. The local RTX 4050 smoke test loaded the 4-bit base model and generated a sentence within its VRAM limit. QLoRA training then hit a Windows access violation inside Transformers while loading a model shard, so no adapter or training metrics are claimed. Source documents and a frozen evaluation set have not been supplied, and Docker is unavailable in the current environment.
+
+| Checkpoint | Current evidence |
+| --- | --- |
+| Ingestion | Unit tests pass; corpus-dependent checks await input documents and frozen evaluation rows. |
+| Retrieval | Unit tests pass; real Qdrant and dense paraphrase checks await a running Qdrant service and corpus. |
+| QLoRA | Training code and data checks are implemented; a complete GPU training run is still pending. |
+| API and verification | Route, schema, citation-filtering, and verifier unit tests pass; full model/index startup is pending. |
+| Evaluation and dashboard | Harness and dashboard are implemented; the frozen-set benchmark has not run. |
+| Docker | Compose files are implemented; service startup has not been verified because Docker is unavailable. |
 
 ## Architecture
 
