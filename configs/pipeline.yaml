@@ -7,7 +7,7 @@ ingest:
   output_dir: data/processed
   chunk_size: 500
   chunk_overlap: 75
-  tokenizer_name: null
+  tokenizer_name: Qwen/Qwen2.5-1.5B-Instruct
   train_fraction: 0.8
 
 retrieval:

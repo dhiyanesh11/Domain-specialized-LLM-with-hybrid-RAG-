@@ -40,7 +40,7 @@ def test_run_ingestion_writes_separate_document_splits(tmp_path):
     for name in ("a", "b", "c"):
         (raw / f"{name}.html").write_text(f"<h1>{name}</h1><p>Text for {name} document.</p>", encoding="utf-8")
     config = load_config("configs/pipeline.yaml")
-    config["ingest"].update(input_dir="data/raw", output_dir="data/processed", chunk_size=4, chunk_overlap=1)
+    config["ingest"].update(input_dir="data/raw", output_dir="data/processed", chunk_size=4, chunk_overlap=1, tokenizer_name=None)
     train, test = run_ingestion(config, tmp_path)
     assert train and test
     assert (tmp_path / "data/processed/train_chunks.jsonl").exists()
