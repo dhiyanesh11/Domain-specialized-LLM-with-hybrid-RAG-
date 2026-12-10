@@ -23,10 +23,22 @@ def test_evaluation_loads_chunks_from_configured_ingest_directory(tmp_path, monk
         return [path.name]
 
     monkeypatch.setattr(eval_runner, "read_jsonl", fake_read_jsonl)
-    chunks = eval_runner._load_corpus({"ingest": {"output_dir": "prepared/custom"}}, tmp_path)
-    assert chunks == ["train_chunks.jsonl", "test_chunks.jsonl"]
+    train, test = eval_runner._load_corpus({"ingest": {"output_dir": "prepared/custom"}}, tmp_path)
+    assert train == ["train_chunks.jsonl"]
+    assert test == ["test_chunks.jsonl"]
     assert paths == [tmp_path / "prepared/custom/train_chunks.jsonl",
                      tmp_path / "prepared/custom/test_chunks.jsonl"]
+
+
+def test_evaluation_rejects_frozen_gold_outside_held_out_chunks(tmp_path, monkeypatch):
+    chunk = Chunk("heldout", "section", 1, "heldout:1", "held-out evidence")
+    monkeypatch.setattr(eval_runner, "load_frozen_set", lambda *_args: [
+        {"question_id": "q1", "question": "q?", "gold_chunk_ids": ["missing:1"]}
+    ])
+    monkeypatch.setattr(eval_runner, "_load_corpus", lambda *_args: ([Chunk("train", "s", 1, "train:1", "x")], [chunk]))
+    config = {"evaluation": {"frozen_set_path": "ignored.jsonl", "sample_size": 10}}
+    with pytest.raises(ValueError, match="outside the test split"):
+        eval_runner.run(config, tmp_path)
 
 
 def test_harness_scores_all_systems_on_identical_questions_and_writes_files(tmp_path):
