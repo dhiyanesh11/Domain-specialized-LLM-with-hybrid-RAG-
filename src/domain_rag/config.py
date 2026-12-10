@@ -52,6 +52,8 @@ def load_config(path: str | Path) -> dict[str, Any]:
         raise ValueError("QA generation batch size and questions per chunk must be positive")
     if not config["generation"]["load_in_4bit"]:
         raise ValueError("generation.load_in_4bit must be true for this 6 GB GPU project")
+    if not 0 < config["generation"]["vram_limit_gb"] <= 6:
+        raise ValueError("generation.vram_limit_gb must be positive and no greater than 6 GB")
     if config["generation"]["compute_dtype"] not in {"float16", "bfloat16"}:
         raise ValueError("generation.compute_dtype must be float16 or bfloat16")
     if config["retrieval"]["top_k"] < 1 or config["retrieval"]["rrf_k"] < 1:
@@ -63,6 +65,16 @@ def load_config(path: str | Path) -> dict[str, Any]:
         raise ValueError("finetune.compute_dtype must be float16 or bfloat16")
     if config["finetune"]["max_seq_length"] <= 0 or config["finetune"]["max_steps"] <= 0:
         raise ValueError("finetune.max_seq_length and max_steps must be positive")
+    for key in ("per_device_train_batch_size", "gradient_accumulation_steps", "logging_steps", "save_steps",
+                "lora_rank", "lora_alpha"):
+        if fine[key] <= 0:
+            raise ValueError(f"finetune.{key} must be positive")
+    if fine["learning_rate"] <= 0 or not 0 <= fine["lora_dropout"] < 1:
+        raise ValueError("finetune.learning_rate must be positive and lora_dropout must be in [0, 1)")
+    if not 0 <= fine["warmup_ratio"] < 1:
+        raise ValueError("finetune.warmup_ratio must be in [0, 1)")
     if config["generation"]["smoke_vram_limit_gb"] <= 0:
         raise ValueError("generation.smoke_vram_limit_gb must be positive")
+    if config["evaluation"]["sample_size"] <= 0 or config["evaluation"]["recall_k"] <= 0:
+        raise ValueError("evaluation.sample_size and evaluation.recall_k must be positive")
     return config

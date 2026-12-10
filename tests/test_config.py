@@ -34,6 +34,22 @@ def test_config_requires_qdrant_and_reranker_settings(tmp_path):
         load_config(path)
 
 
+@pytest.mark.parametrize(("section", "key", "value", "message"), [
+    ("generation", "vram_limit_gb", 6.1, "no greater than 6 GB"),
+    ("finetune", "gradient_accumulation_steps", 0, "gradient_accumulation_steps must be positive"),
+    ("evaluation", "sample_size", 0, "evaluation.sample_size and evaluation.recall_k must be positive"),
+])
+def test_config_rejects_invalid_runtime_limits(tmp_path, section, key, value, message):
+    import yaml
+
+    config = load_config("configs/pipeline.yaml")
+    config[section][key] = value
+    path = tmp_path / "invalid.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load_config(path)
+
+
 def test_logging_level_comes_from_configuration():
     config = load_config("configs/pipeline.yaml")
     config["project"]["log_level"] = "DEBUG"
